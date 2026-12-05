@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>澎湖電影場景之旅</title>
+<meta name="theme-color" content="#1cc6b8">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root{--cream:#fffaf0;--line:#ffe0b8;--ink:#3a2a1e;--muted:#8a6a50;--rc:#1e90ff;--soft:#e3f2ff;--font:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;--serif:'Noto Serif TC','Noto Sans TC',serif;--grad:linear-gradient(90deg,#1cc6b8,#3fb6ff)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font-family:var(--font);-webkit-text-size-adjust:100%}
+button,select{font-family:inherit}button{cursor:pointer}[hidden]{display:none!important}
+#app{height:100%;display:flex;flex-direction:column}
+.top{flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--grad);color:#fff}
+.top img{width:44px;height:44px;border-radius:10px;background:#fff;flex:none}
+.top .tt{display:flex;flex-direction:column;min-width:0}
+.top .tt b{font-family:var(--serif);font-size:19px;letter-spacing:.04em;white-space:nowrap}
+.top .tt span{font-size:12px}
+main{flex:1;min-height:0;overflow-y:auto}
+.view{display:flex;flex-direction:column;gap:12px;padding:12px;max-width:760px;margin:0 auto}
+.banner{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:center 38%;border-radius:16px}
+.rsel-row{display:flex;flex-direction:column;gap:6px}
+.rsel-row label{font-size:15px;font-weight:900;color:var(--rc)}
+.rsel-row select{height:48px;padding:0 12px;border:1px solid var(--line);border-left:6px solid var(--rc);border-radius:12px;background:#fff;color:var(--ink);font-size:16px;font-weight:700;width:100%}
+.rcard{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:16px;background:#fff;border:1px solid var(--line);border-left:6px solid var(--rc)}
+.rcard .nm{font-size:22px;font-weight:900;color:var(--rc)}
+.rcard .th{font-size:16px;font-weight:700;color:var(--muted)}
+.rcard .stat{font-size:14px}
+.sec{display:flex;flex-direction:column}
+.sec h3{margin:0;font-size:14px;font-weight:900;color:var(--rc);padding:6px 0;border-bottom:2px solid var(--rc)}
+.boat{font-size:13px;font-weight:700;color:var(--rc);padding:6px 0 0 40px}
+.stop{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;padding:0;color:inherit}
+.stop .rail{flex:none;width:30px;display:flex;flex-direction:column;align-items:center}
+.stop .rail i{width:2px;background:var(--line)}.stop .rail i:first-child{height:10px}.stop .rail i:last-child{flex:1}
+.stop .no{width:28px;height:28px;border-radius:14px;background:var(--rc);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.stop .body{flex:1;min-width:0;padding:8px 0;border-bottom:1px solid #ffe9cf;display:flex;flex-direction:column;gap:2px}
+.stop .body b{font-size:15px}
+.stop .body span{font-size:12px;color:var(--muted)}
+.stop .body em{align-self:flex-start;font-style:normal;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--soft);color:var(--ink)}
+.stop.on .body{background:var(--soft);border-radius:10px;padding-left:6px}
+.r-btns{display:flex;gap:8px}
+.btn-line{flex:1 1 0;min-width:0;white-space:nowrap;height:44px;border:1.5px solid var(--rc);border-radius:22px;background:#fff;color:var(--rc);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px}
+.btn-line:disabled{opacity:.6}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* 路線地圖 */
+.rmap{display:flex;flex-direction:column;background:#fff}
+.rmap .bar{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--grad);color:#fff}
+.rmap .bar img{width:40px;height:40px;border-radius:10px;background:#fff;flex:none}
+.rmap .bar b{font-size:17px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmap .bar .sp{flex:1}
+.rmap .bar .dl{height:40px;padding:0 14px;border:0;border-radius:20px;background:#fff;color:var(--rc);font:700 15px/1 var(--font);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.rmap .bar .x{width:40px;height:40px;border:0;border-radius:20px;background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:20px}
+.rmap-body{flex:1;display:flex;min-height:0}
+#side{flex:none;width:38%;max-width:480px;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px;background:var(--cream);border-right:1px solid var(--line)}
+#box{flex:1;min-width:0;position:relative}
+.pin-icon{border:none;background:none}
+.pin-dot{position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:var(--rc);border:2px solid #fff;border-radius:50%;font-size:11px;font-weight:800;box-shadow:0 1px 5px #173a3b60}
+.leaflet-tooltip.pin-name{padding:1px 6px;border-radius:6px;font:700 12px/1.4 var(--font);color:var(--ink);background:rgba(255,255,255,.94);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.leaflet-tooltip.pin-name::before{display:none}
+.leaflet-tooltip.pin-name.hide{visibility:hidden}
+.route-arrow{background:none;border:none;pointer-events:none}
+.route-arrow svg{width:18px;height:18px;fill:#fff;stroke:var(--rc);stroke-width:2}
+.port-icon{border:none;background:none}
+.port-dot{position:absolute;inset:0;display:grid;place-items:center;background:#fff;border:2px solid var(--rc);border-radius:50%;font-size:12px}
+.leaflet-popup-content{margin:12px 14px;min-width:220px;font-family:var(--font)}
+.pop b{display:block;font-size:16px;margin-bottom:2px}
+.pop .ar{font-size:13px;color:var(--muted);margin-bottom:8px}
+.pop .wk{font-size:13px;color:#fff;background:var(--rc);border-radius:6px;padding:2px 8px;display:inline-block;margin-bottom:4px}
+.pop .sc{font-size:14px;line-height:1.5;background:var(--soft);border-radius:8px;padding:6px 8px;margin-bottom:8px}
+.pop a{display:block;text-align:center;height:38px;line-height:38px;border-radius:10px;background:var(--rc);color:#fff!important;text-decoration:none;font-weight:700}
+#msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 18px;z-index:3000;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+/* 電腦端：直接路線地圖 */
+@media (min-width:701px){
+  #home{display:none!important}
+  .rmap{flex:1;min-height:0}
+  .rmap .bar .x{display:none}
+}
+/* 手機端：首頁＋路線地圖 */
+@media (max-width:700px){
+  .rmap{position:fixed;inset:0;z-index:1500}
+  .rmap .bar img{display:none}
+  .rmap .bar .dl i{display:none}
+  .rmap-body{flex-direction:column}
+  #side{width:auto;max-width:none;overflow:visible;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line)}
+  #side .rcard{display:none}
+  #side .rsel-row{flex-direction:row;align-items:center;gap:8px}
+  #side .rsel-row label{flex:none;font-size:14px}
+  #side .rsel-row select{flex:1;min-width:0;height:42px;font-size:15px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="home">
+    <div class="top"><img src="favicon.png" alt=""><div class="tt"><b>澎湖電影場景之旅</b><span>跟著電影、影集走澎湖</span></div></div>
+  </div>
+  <main id="homeMain"><div class="view" id="homeView" hidden><img class="banner" src="banner.png" alt=""><div id="homeRoute"></div></div></main>
+  <div class="rmap" id="rmap" hidden>
+    <div class="bar"><img src="favicon.png" alt=""><b id="rmapTitle"></b><span class="sp"></span><button type="button" class="dl" id="dlBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載<i>路線圖</i></button><button type="button" class="x" id="closeBtn">✕</button></div>
+    <div class="rmap-body"><div id="side"></div><div id="box"></div></div>
+  </div>
+</div>
+<div id="msg">資料載入中…</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const SHEET_ID='1LOr4_3ugTHvTIi4UIfgVz2atVFh2K32zh7YKrrHxTwk';
+const SHEET_GID='766082711';
+const TILE='https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_3qao_1_baf91fd3ee5516cb4c7af7dd';
+/* 每部作品一個明亮且彼此對比明顯的顏色（依作品排序套用） */
+const PALETTE=['#1e90ff','#ff7f11','#8e44ff','#2dbe4e','#e8b000','#00bcd4','#f03e3e','#00a8a8','#3f51b5','#8bc600','#b5651d','#808000'];
+/* 搭船碼頭與海上航線（避開陸地的航道點） */
+const PORT_N={name:'赤崁碼頭',ll:[23.66873,119.6030]};
+const PORT_S={name:'南海遊客中心',ll:[23.5665,119.5725]};
+const SEA={
+  jibei:[[23.66873,119.6030],[23.6900,119.6060],[23.7150,119.6090],[23.7389,119.6116]],
+  xianjiao:[[23.66873,119.6030],[23.6900,119.6060],[23.7090,119.6080]],
+  wangan:[[23.5665,119.5725],[23.5600,119.5560],[23.5450,119.5330],[23.5000,119.5300],[23.4200,119.5200],[23.3605,119.5055]],
+  qimei:[[23.5665,119.5725],[23.5600,119.5560],[23.5450,119.5330],[23.5000,119.5300],[23.4000,119.5450],[23.3300,119.5400],[23.2500,119.4700],[23.1958,119.4188]]
+};
+function seaKey(sec,lat){if(sec.includes('險礁'))return 'xianjiao';if(sec.includes('吉貝'))return 'jibei';if(sec.includes('七美'))return 'qimei';if(sec.includes('望安'))return 'wangan';return lat>23.65?'jibei':'wangan'}
+const isBoat=sec=>sec.includes('搭船');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const tint=hex=>{const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=x=>Math.round(x+(255-x)*.86);return `rgb(${m(r)},${m(g)},${m(b)})`};
+const isPC=()=>matchMedia('(min-width:701px)').matches;
+
+let WORKS=[],cur=null,map=null,layer=null,marks={},drawSeq=0;
+
+function loadSheet(){
+  return new Promise((resolve,reject)=>{
+    const cb='cb'+Date.now();
+    const s=document.createElement('script');
+    window[cb]=res=>{delete window[cb];s.remove();resolve(res)};
+    s.src=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_GID}&headers=1&tqx=responseHandler:${cb}`;
+    s.onerror=()=>{delete window[cb];reject()};
+    document.body.appendChild(s);
+  });
+}
+function parse(res){
+  const cols=res.table.cols.map(c=>(c.label||'').trim());
+  const idx=n=>cols.indexOf(n);
+  const I={type:idx('類型'),year:idx('年份'),name:idx('作品名稱'),town:idx('區域(鄉市)'),vil:idx('區域(村里)'),place:idx('地點名稱'),lat:idx('Latitude'),lng:idx('Longitude'),scene:idx('劇中場景'),sec:idx('段落'),ord:idx('路線順序')};
+  const v=(r,i)=>{if(i<0)return '';const c=r.c[i];if(!c||c.v==null)return '';return String(c.f!=null&&i!==I.lat&&i!==I.lng?c.f:c.v).trim()};
+  const wm=new Map();
+  res.table.rows.forEach(r=>{
+    const name=v(r,I.name),place=v(r,I.place),lat=parseFloat(v(r,I.lat)),lng=parseFloat(v(r,I.lng));
+    if(!name||!place||!isFinite(lat)||!isFinite(lng))return;
+    if(!wm.has(name))wm.set(name,{name,type:v(r,I.type),year:v(r,I.year),stops:[]});
+    wm.get(name).stops.push({name:place,town:v(r,I.town),vil:v(r,I.vil),lat,lng,scene:v(r,I.scene),sec:v(r,I.sec)||'路線',ord:parseFloat(v(r,I.ord))});
+  });
+  const list=[...wm.values()];
+  list.forEach(w=>{w.stops.sort((a,b)=>(isFinite(a.ord)?a.ord:999)-(isFinite(b.ord)?b.ord:999));w.stops.forEach((s,i)=>s.no=pad(i+1));
+    w.secs=[];w.stops.forEach(s=>{const last=w.secs[w.secs.length-1];if(last&&last.title===s.sec)last.stops.push(s);else w.secs.push({title:s.sec,stops:[s]})});});
+  list.sort((a,b)=>(b.year?+b.year:-1)-(a.year?+a.year:-1));
+  list.forEach((w,i)=>{w.color=PALETTE[i%PALETTE.length];w.key='w'+i});
+  return list;
+}
+const area=s=>[s.town,s.vil].filter(Boolean).join('／');
+function selectHtml(id){return `<div class="rsel-row"><label for="${id}">電影路線</label><select id="${id}" data-rsel>${WORKS.map(w=>`<option value="${w.key}"${w===cur?' selected':''}>${esc(w.name)}（${esc(w.type)}${w.year?'・'+esc(w.year):''}）</option>`).join('')}</select></div>`}
+function cardHtml(withBtns){
+  const secs=cur.secs.map(sec=>{
+    const port=isBoat(sec.title)?(seaKey(sec.title,sec.stops[0].lat)==='jibei'||seaKey(sec.title,sec.stops[0].lat)==='xianjiao'?PORT_N.name:PORT_S.name):'';
+    return `<div class="sec"><h3>${esc(sec.title)}</h3>${port?`<div class="boat">⛴ ${port}搭船前往</div>`:''}${sec.stops.map(s=>`<button type="button" class="stop" data-stop="${s.no}"><span class="rail"><i></i><span class="no">${s.no}</span><i></i></span><span class="body"><b>${esc(s.name)}</b>${area(s)?`<span>${esc(area(s))}</span>`:''}${s.scene?`<em>${esc(s.scene)}</em>`:''}</span></button>`).join('')}</div>`}).join('');
+  return `<div class="rcard"><span class="nm">${esc(cur.name)}</span><span class="th">${esc(cur.type)}${cur.year?'・'+esc(cur.year):''}</span><span class="stat">${cur.stops.length} 站・${cur.secs.length} 段</span>${secs}${withBtns?`<div class="r-btns"><button type="button" class="btn-line" data-open><svg class="ic" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14"/></svg>路線地圖</button><button type="button" class="btn-line" data-dl><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載路線圖</button></div>`:''}</div>`;
+}
+function applyColor(){document.documentElement.style.setProperty('--rc',cur.color);document.documentElement.style.setProperty('--soft',tint(cur.color))}
+function renderHome(){$('homeRoute').innerHTML=selectHtml('selHome')+cardHtml(true)}
+function renderSide(){$('side').innerHTML=selectHtml('selMap')+cardHtml(false);$('rmapTitle').textContent=isPC()?'澎湖電影場景之旅':cur.name+'・路線地圖'}
+function choose(key){cur=WORKS.find(w=>w.key===key)||WORKS[0];applyColor();renderHome();renderSide();if(!$('rmap').hidden)drawRoute()}
+
+/* 地圖 */
+function ensureMap(){
+  if(map)return;
+  map=L.map('box',{zoomControl:true});
+  L.tileLayer(TILE,{subdomains:'abcd',maxZoom:20,attribution:'&copy; OpenStreetMap, &copy; CARTO'}).addTo(map);
+  map.on('zoomend moveend',declutter);
+}
+let roadQueue=Promise.resolve();
+function fetchRoad(points){
+  const job=roadQueue.then(async()=>{
+    const coords=points.map(([a,b])=>b.toFixed(7)+','+a.toFixed(7)).join(';');
+    const r=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords+'?overview=full&geometries=geojson',{signal:AbortSignal.timeout(20000)});
+    if(!r.ok)throw new Error('road');
+    const d=await r.json();const line=d?.routes?.[0]?.geometry?.coordinates;
+    if(!line||line.length<2)throw new Error('road');
+    return line.map(([x,y])=>[y,x]);
+  });
+  roadQueue=job.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,1050)));
+  return job;
+}
+/* 依段落組出：陸路（沿道路）與海路（搭船航線） */
+function buildLegs(w){
+  const legs=[];let road=[];let ports=[];
+  const flush=()=>{if(road.length>=2)legs.push({type:'road',pts:road});road=[]};
+  w.stops.forEach((s,i)=>{
+    const prev=w.stops[i-1];
+    const boatNow=isBoat(s.sec),boatPrev=prev&&isBoat(prev.sec);
+    if(!prev){
+      if(boatNow){const k=seaKey(s.sec,s.lat);const sea=SEA[k];legs.push({type:'sea',pts:sea});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[sea.length-1]]}
+      road.push([s.lat,s.lng]);return;
+    }
+    if(s.sec===prev.sec||(!boatNow&&!boatPrev)){road.push([s.lat,s.lng]);return}
+    if(boatPrev){const k=seaKey(prev.sec,prev.lat);const sea=SEA[k];road.push(sea[sea.length-1]);flush();legs.push({type:'sea',pts:[...sea].reverse()});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[0]]}
+    if(boatNow){const k=seaKey(s.sec,s.lat);const sea=SEA[k];road.push(sea[0]);flush();legs.push({type:'sea',pts:sea});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[sea.length-1]]}
+    road.push([s.lat,s.lng]);
+  });
+  flush();
+  return {legs,ports};
+}
+function arrows(line,group,avoid){
+  for(let i=20;i<line.length-1;i+=40){
+    const a=line[i],b=line[i+1];
+    if(avoid.some(p=>Math.hypot(p[0]-a[0],p[1]-a[1])<0.004))continue;
+    const ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
+    L.marker(a,{interactive:false,keyboard:false,icon:L.divIcon({className:'route-arrow',iconSize:[18,18],html:`<svg viewBox="0 0 24 24" style="transform:rotate(${ang}deg)"><path d="M12 3l7 16-7-4-7 4z"/></svg>`})}).addTo(group);
+  }
+}
+function popupHtml(s){return `<div class="pop"><b>${s.no}　${esc(s.name)}</b>${area(s)?`<div class="ar">${esc(area(s))}</div>`:''}<span class="wk">${esc(cur.name)}</span>${s.scene?`<div class="sc">${esc(s.scene)}</div>`:''}<a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener">導航前往</a></div>`}
+async function drawRoute(){
+  ensureMap();
+  const seq=++drawSeq;
+  if(layer)layer.remove();
+  layer=L.layerGroup().addTo(map);marks={};
+  const w=cur,color=w.color;
+  const pts=w.stops.map(s=>[s.lat,s.lng]);
+  const {legs,ports}=buildLegs(w);
+  const all=[...pts];
+  ports.forEach(p=>{all.push(p.ll);if(!layer._ports)layer._ports={};if(layer._ports[p.name])return;layer._ports[p.name]=1;
+    L.marker(p.ll,{icon:L.divIcon({className:'port-icon',html:'<span class="port-dot">⛴</span>',iconSize:[24,24],iconAnchor:[12,12]})}).addTo(layer).bindTooltip(p.name,{permanent:true,direction:'left',offset:[-12,0],className:'pin-name'})});
+  w.stops.forEach(s=>{
+    marks[s.no]=L.marker([s.lat,s.lng],{zIndexOffset:500,icon:L.divIcon({className:'pin-icon',html:`<span class="pin-dot">${s.no}</span>`,iconSize:[24,24],iconAnchor:[12,12]})}).addTo(layer)
+      .bindTooltip(s.name,{permanent:true,direction:'right',offset:[12,0],className:'pin-name'}).bindPopup(popupHtml(s));
+  });
+  setTimeout(()=>{map.invalidateSize();map.fitBounds(all,{padding:[30,30]});declutter()},60);
+  for(const leg of legs){
+    if(leg.type==='sea'){L.polyline(leg.pts,{color,weight:3,dashArray:'8 8'}).addTo(layer);continue}
+    try{
+      const line=await fetchRoad(leg.pts);
+      if(seq!==drawSeq)return;
+      L.polyline(line,{color,weight:5,opacity:.9}).addTo(layer);
+      arrows(line,layer,pts);
+      leg.line=line;
+    }catch(e){if(seq!==drawSeq)return}
+  }
+  cur._legs=legs;cur._ports=ports;
+  declutter();
+}
+function declutter(){
+  const box=$('box');if(!box)return;
+  const names=[...box.querySelectorAll('.pin-name')];const dots=[...box.querySelectorAll('.pin-dot,.port-dot')].map(d=>d.getBoundingClientRect());
+  const kept=[];const hit=(r,q)=>!(r.right<q.left||r.left>q.right||r.bottom<q.top||r.top>q.bottom);
+  names.forEach(e=>{e.classList.remove('hide');const r=e.getBoundingClientRect();
+    if(kept.some(k=>hit(r,k))||dots.some(q=>hit(r,q)))e.classList.add('hide');else kept.push(r)});
+}
+function openMap(push){
+  $('rmap').hidden=false;
+  if(push&&!isPC())history.pushState({rmap:1},'');
+  renderSide();drawRoute();
+}
+function closeMap(){if(isPC())return;$('rmap').hidden=true}
+addEventListener('popstate',()=>{if(!isPC()&&!$('rmap').hidden)closeMap()});
+
+/* 下載路線圖：左邊作品與點位資訊，右邊路線地圖 */
+function lon2x(l,z){return (l+180)/360*Math.pow(2,z)*256}
+function lat2y(a,z){const r=a*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z)*256}
+function loadImg(src){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
+async function download(btn){
+  const w=cur;if(btn)btn.disabled=true;
+  try{
+    const legs=w._legs||buildLegs(w).legs;
+    for(const leg of legs)if(leg.type==='road'&&!leg.line){try{leg.line=await fetchRoad(leg.pts)}catch(e){leg.line=null}}
+    const W=1800,H=1100,LW=600,MW=W-LW,pad=60;
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+    const pts=w.stops.map(s=>[s.lat,s.lng]);const all=[...pts];(w._ports||[]).forEach(p=>all.push(p.ll));
+    const la=all.map(p=>p[0]),lo=all.map(p=>p[1]);
+    let z=16;for(;z>8;z--){const dx=lon2x(Math.max(...lo),z)-lon2x(Math.min(...lo),z),dy=lat2y(Math.min(...la),z)-lat2y(Math.max(...la),z);if(dx<=MW-pad*2-160&&dy<=H-pad*2)break}
+    const cx=(lon2x(Math.max(...lo),z)+lon2x(Math.min(...lo),z))/2,cy=(lat2y(Math.min(...la),z)+lat2y(Math.max(...la),z))/2;
+    const ox=cx-MW/2,oy=cy-H/2;const P=([a,b])=>[LW+lon2x(b,z)-ox,lat2y(a,z)-oy];
+    g.fillStyle='#fff';g.fillRect(0,0,W,H);
+    const t0x=Math.floor(ox/256),t1x=Math.floor((ox+MW)/256),t0y=Math.floor(oy/256),t1y=Math.floor((oy+H)/256);const jobs=[];
+    for(let tx=t0x;tx<=t1x;tx++)for(let ty=t0y;ty<=t1y;ty++)jobs.push(loadImg(`https://${'abcd'[Math.abs(tx+ty)%4]}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${tx}/${ty}.png?key=cb1_3qao_1_baf91fd3ee5516cb4c7af7dd`).then(im=>({im,tx,ty})));
+    g.save();g.beginPath();g.rect(LW,0,MW,H);g.clip();
+    (await Promise.all(jobs)).forEach(({im,tx,ty})=>{if(im)g.drawImage(im,LW+tx*256-ox,ty*256-oy)});
+    g.lineCap='round';g.lineJoin='round';
+    legs.forEach(leg=>{const line=leg.type==='sea'?leg.pts:(leg.line||leg.pts);g.beginPath();line.forEach((p,i)=>{const [x,y]=P(p);i?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle=w.color;g.lineWidth=leg.type==='sea'?4:7;g.setLineDash(leg.type==='sea'?[12,12]:[]);g.stroke()});
+    g.setLineDash([]);
+    g.font='700 22px "Noto Sans TC",sans-serif';
+    const boxes=[];
+    w.stops.forEach(s=>{const [x,y]=P([s.lat,s.lng]);g.beginPath();g.arc(x,y,17,0,Math.PI*2);g.fillStyle=w.color;g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s.no,x,y+1)});
+    g.font='700 20px "Noto Sans TC",sans-serif';g.textAlign='left';
+    w.stops.forEach(s=>{const [x,y]=P([s.lat,s.lng]);const tw=g.measureText(s.name).width+16;let bx=x+24,by=y-16;
+      for(let k=0;k<8&&boxes.some(b=>!(bx+tw<b[0]||bx>b[0]+b[2]||by+32<b[1]||by>b[1]+b[3]));k++)by+=(k%2?-1:1)*34*(k+1);
+      if(bx+tw>W-10)bx=x-24-tw;boxes.push([bx,by,tw,32]);
+      g.fillStyle='rgba(255,255,255,.95)';g.strokeStyle='#ffe0b8';g.lineWidth=1.5;g.beginPath();g.roundRect(bx,by,tw,32,8);g.fill();g.stroke();
+      g.fillStyle='#3a2a1e';g.textBaseline='middle';g.fillText(s.name,bx+8,by+17)});
+    g.restore();
+    g.fillStyle='#fffaf0';g.fillRect(0,0,LW,H);g.fillStyle=w.color;g.fillRect(0,0,10,H);
+    g.textBaseline='alphabetic';g.textAlign='left';
+    g.fillStyle=w.color;g.font='900 40px "Noto Sans TC",sans-serif';g.fillText(w.name,40,80);
+    g.fillStyle='#8a6a50';g.font='700 24px "Noto Sans TC",sans-serif';g.fillText(`${w.type}${w.year?'・'+w.year:''}・${w.stops.length} 站`,40,122);
+    let y=170;const lh=w.stops.length>10?66:78;
+    w.stops.forEach(s=>{g.beginPath();g.arc(56,y-8,18,0,Math.PI*2);g.fillStyle=w.color;g.fill();g.fillStyle='#fff';g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(s.no,56,y-2);g.textAlign='left';
+      g.fillStyle='#3a2a1e';g.font='700 24px "Noto Sans TC",sans-serif';g.fillText(s.name,88,y);
+      g.fillStyle='#8a6a50';g.font='500 18px "Noto Sans TC",sans-serif';let sc=s.scene||'';while(sc&&g.measureText(sc).width>LW-110)sc=sc.slice(0,-1);if(sc!==(s.scene||''))sc=sc.slice(0,-1)+'…';g.fillText(sc,88,y+26);y+=lh});
+    const a=document.createElement('a');a.download=`${w.name}_路線圖.png`;a.href=cv.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove();
+  }finally{if(btn)btn.disabled=false}
+}
+
+/* 事件 */
+document.addEventListener('change',e=>{if(e.target.matches('[data-rsel]'))choose(e.target.value)});
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-open]')){openMap(true);return}
+  if(e.target.closest('[data-dl]')){download(e.target.closest('[data-dl]'));return}
+  const st=e.target.closest('#side .stop');
+  if(st&&map){const m=marks[st.dataset.stop];document.querySelectorAll('#side .stop.on').forEach(x=>x.classList.remove('on'));st.classList.add('on');if(m){map.setView(m.getLatLng(),Math.max(map.getZoom(),15));m.openPopup()}}
+});
+$('dlBtn').onclick=e=>download(e.currentTarget);
+$('closeBtn').onclick=()=>{if(history.state&&history.state.rmap)history.back();else closeMap()};
+let wasPC=isPC();
+addEventListener('resize',()=>{const pc=isPC();if(pc!==wasPC){wasPC=pc;$('homeMain').hidden=pc;if(pc){$('rmap').hidden=false;renderSide();drawRoute()}else{$('rmap').hidden=true;renderSide()}}else if(map)map.invalidateSize()});
+
+loadSheet().then(res=>{
+  WORKS=parse(res);$('msg').remove();
+  if(!WORKS.length)return;
+  cur=WORKS[0];applyColor();renderHome();renderSide();
+  $('homeView').hidden=false;
+  if(isPC()){$('homeMain').hidden=true;openMap(false)}
+}).catch(()=>{$('msg').textContent='資料載入失敗，請稍後再試'});
+</script>
+</body>
+</html>
