@@ -18,7 +18,7 @@ html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font-fam
 button,select{font-family:inherit}button{cursor:pointer}[hidden]{display:none!important}
 #app{height:100%;display:flex;flex-direction:column}
 .top{flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--grad);color:#fff}
-.top img{width:44px;height:44px;border-radius:10px;background:#fff;flex:none}
+.top img{width:48px;height:48px;object-fit:contain;flex:none}
 .top .tt{display:flex;flex-direction:column;min-width:0}
 .top .tt b{font-family:var(--serif);font-size:19px;letter-spacing:.04em;white-space:nowrap}
 .top .tt span{font-size:12px}
@@ -51,7 +51,7 @@ main{flex:1;min-height:0;overflow-y:auto}
 /* 路線地圖 */
 .rmap{display:flex;flex-direction:column;background:#fff}
 .rmap .bar{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--grad);color:#fff}
-.rmap .bar img{width:40px;height:40px;border-radius:10px;background:#fff;flex:none}
+.rmap .bar img{width:46px;height:46px;object-fit:contain;flex:none}
 .rmap .bar b{font-size:17px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rmap .bar .sp{flex:1}
 .rmap .bar .dl{height:40px;padding:0 14px;border:0;border-radius:20px;background:#fff;color:var(--rc);font:700 15px/1 var(--font);display:flex;align-items:center;gap:6px;white-space:nowrap}
