@@ -44,7 +44,8 @@ main{flex:1;min-height:0;overflow-y:auto}
 .stop .body span{font-size:12px;color:var(--muted)}
 .stop .body em{align-self:flex-start;font-style:normal;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--soft);color:var(--ink)}
 .stop.on .body{background:var(--soft);border-radius:10px;padding-left:6px}
-.r-btns{display:flex;gap:8px}
+.r-btns{display:flex;flex-wrap:wrap;gap:8px}
+.r-btns [data-txt]{flex-basis:100%}
 .btn-line{flex:1 1 0;min-width:0;white-space:nowrap;height:44px;border:1.5px solid var(--rc);border-radius:22px;background:#fff;color:var(--rc);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px}
 .btn-line:disabled{opacity:.6}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -86,6 +87,7 @@ main{flex:1;min-height:0;overflow-y:auto}
   .rmap{position:fixed;inset:0;z-index:1500}
   .rmap .bar img{display:none}
   .rmap .bar .dl i{display:none}
+  .rmap .bar #txtBtn i{display:inline}
   .rmap-body{flex-direction:column}
   #side{width:auto;max-width:none;overflow:visible;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line)}
   #side .rcard{display:none}
@@ -102,7 +104,7 @@ main{flex:1;min-height:0;overflow-y:auto}
   </div>
   <main id="homeMain"><div class="view" id="homeView" hidden><img class="banner" src="banner.png" alt=""><div id="homeRoute"></div></div></main>
   <div class="rmap" id="rmap" hidden>
-    <div class="bar"><img src="favicon.png" alt=""><b id="rmapTitle"></b><span class="sp"></span><button type="button" class="dl" id="dlBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載<i>路線圖</i></button><button type="button" class="x" id="closeBtn">✕</button></div>
+    <div class="bar"><img src="favicon.png" alt=""><b id="rmapTitle"></b><span class="sp"></span><button type="button" class="dl" id="dlBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載<i>路線圖</i></button><button type="button" class="dl" id="txtBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載<i>發布用文字</i></button><button type="button" class="x" id="closeBtn">✕</button></div>
     <div class="rmap-body"><div id="side"></div><div id="box"></div></div>
   </div>
 </div>
@@ -168,7 +170,7 @@ function cardHtml(withBtns){
   const secs=cur.secs.map(sec=>{
     const port=isBoat(sec.title)?(seaKey(sec.title,sec.stops[0].lat)==='jibei'||seaKey(sec.title,sec.stops[0].lat)==='xianjiao'?PORT_N.name:PORT_S.name):'';
     return `<div class="sec"><h3>${esc(sec.title)}</h3>${port?`<div class="boat">⛴ ${port}搭船前往</div>`:''}${sec.stops.map(s=>`<button type="button" class="stop" data-stop="${s.no}"><span class="rail"><i></i><span class="no">${s.no}</span><i></i></span><span class="body"><b>${esc(s.name)}</b>${area(s)?`<span>${esc(area(s))}</span>`:''}${s.scene?`<em>${esc(s.scene)}</em>`:''}</span></button>`).join('')}</div>`}).join('');
-  return `<div class="rcard"><span class="nm">${esc(cur.name)}</span><span class="th">${esc(cur.type)}${cur.year?'・'+esc(cur.year):''}</span><span class="stat">${cur.stops.length} 站・${cur.secs.length} 段</span>${secs}${withBtns?`<div class="r-btns"><button type="button" class="btn-line" data-open><svg class="ic" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14"/></svg>路線地圖</button><button type="button" class="btn-line" data-dl><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載路線圖</button></div>`:''}</div>`;
+  return `<div class="rcard"><span class="nm">${esc(cur.name)}</span><span class="th">${esc(cur.type)}${cur.year?'・'+esc(cur.year):''}</span><span class="stat">${cur.stops.length} 站・${cur.secs.length} 段</span>${secs}${withBtns?`<div class="r-btns"><button type="button" class="btn-line" data-open><svg class="ic" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14"/></svg>路線地圖</button><button type="button" class="btn-line" data-dl><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載路線圖</button><button type="button" class="btn-line" data-txt><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載發布用文字</button></div>`:''}</div>`;
 }
 function applyColor(){document.documentElement.style.setProperty('--rc',cur.color);document.documentElement.style.setProperty('--soft',tint(cur.color))}
 function renderHome(){$('homeRoute').innerHTML=selectHtml('selHome')+cardHtml(true)}
@@ -313,15 +315,33 @@ async function download(btn){
   }finally{if(btn)btn.disabled=false}
 }
 
+/* 下載發布用文字：作品與沿途點位轉成 .txt */
+function downloadText(){
+  const w=cur;if(!w)return;
+  const lines=['【'+w.name+'】',`${w.type}${w.year?'・'+w.year:''}・${w.stops.length} 站`];
+  w.secs.forEach(sec=>{
+    lines.push('');
+    if(w.secs.length>1)lines.push('〔'+sec.title+'〕');
+    if(isBoat(sec.title)){const k=seaKey(sec.title,sec.stops[0].lat);lines.push('⛴ '+(k==='jibei'||k==='xianjiao'?PORT_N.name:PORT_S.name)+'搭船前往')}
+    sec.stops.forEach(st=>{lines.push(st.no+'. '+st.name+(area(st)?'（'+area(st)+'）':''));if(st.scene)lines.push('　劇中場景：'+st.scene)});
+  });
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+  a.download=`${w.name}_發布用文字.txt`;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
 /* 事件 */
 document.addEventListener('change',e=>{if(e.target.matches('[data-rsel]'))choose(e.target.value)});
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-open]')){openMap(true);return}
   if(e.target.closest('[data-dl]')){download(e.target.closest('[data-dl]'));return}
+  if(e.target.closest('[data-txt]')){downloadText();return}
   const st=e.target.closest('#side .stop');
   if(st&&map){const m=marks[st.dataset.stop];document.querySelectorAll('#side .stop.on').forEach(x=>x.classList.remove('on'));st.classList.add('on');if(m){map.setView(m.getLatLng(),Math.max(map.getZoom(),15));m.openPopup()}}
 });
 $('dlBtn').onclick=e=>download(e.currentTarget);
+$('txtBtn').onclick=downloadText;
 $('closeBtn').onclick=()=>{if(history.state&&history.state.rmap)history.back();else closeMap()};
 let wasPC=isPC();
 addEventListener('resize',()=>{const pc=isPC();if(pc!==wasPC){wasPC=pc;$('homeMain').hidden=pc;if(pc){$('rmap').hidden=false;renderSide();drawRoute()}else{$('rmap').hidden=true;renderSide()}}else if(map)map.invalidateSize()});
