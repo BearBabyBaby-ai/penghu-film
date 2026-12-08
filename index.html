@@ -37,7 +37,7 @@ main{flex:1;min-height:0;overflow-y:auto}
 .boat{font-size:13px;font-weight:700;color:var(--rc);padding:6px 0 0 40px}
 .stop{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;padding:0;color:inherit}
 .stop .rail{flex:none;width:30px;display:flex;flex-direction:column;align-items:center}
-.stop .rail i{width:2px;background:var(--line)}.stop .rail i:first-child{height:10px}.stop .rail i:last-child{flex:1}
+.stop .rail i{width:2px;background:var(--rc);opacity:.4}.stop .rail i:first-child{height:10px}.stop .rail i:last-child{flex:1}
 .stop .no{width:28px;height:28px;border-radius:14px;background:var(--rc);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
 .stop .body{flex:1;min-width:0;padding:8px 0;border-bottom:1px solid #ffe9cf;display:flex;flex-direction:column;gap:2px}
 .stop .body b{font-size:15px}
@@ -131,6 +131,19 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const tint=hex=>{const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=x=>Math.round(x+(255-x)*.86);return `rgb(${m(r)},${m(g)},${m(b)})`};
+const REGION_COLORS = new Map([
+  ['馬公', '#225caa'], ['馬公市區', '#225caa'], ['湖西', '#217346'],
+  ['北環島', '#a94d08'], ['吉貝', '#7244a5'], ['七美', '#006e78'],
+  ['望安', '#a43730'], ['險礁', '#505b92'], ['白沙', '#876412'],
+  ['西嶼', '#89502f'], ['風櫃', '#536b1b'], ['馬公・湖西', '#446373']
+]);
+function regionColor(section, workColor) {
+  return REGION_COLORS.get(section.replace(/（搭船）$/, '')) || workColor;
+}
+function regionStyle(section, workColor) {
+  const color = regionColor(section, workColor);
+  return `--rc:${color};--soft:${tint(color)}`;
+}
 const isPC=()=>matchMedia('(min-width:701px)').matches;
 
 let WORKS=[],cur=null,map=null,layer=null,marks={},drawSeq=0;
@@ -169,7 +182,7 @@ function selectHtml(id){return `<div class="rsel-row"><label for="${id}">電影�
 function cardHtml(withBtns){
   const secs=cur.secs.map(sec=>{
     const port=isBoat(sec.title)?(seaKey(sec.title,sec.stops[0].lat)==='jibei'||seaKey(sec.title,sec.stops[0].lat)==='xianjiao'?PORT_N.name:PORT_S.name):'';
-    return `<div class="sec"><h3>${esc(sec.title)}</h3>${port?`<div class="boat">⛴ ${port}搭船前往</div>`:''}${sec.stops.map(s=>`<button type="button" class="stop" data-stop="${s.no}"><span class="rail"><i></i><span class="no">${s.no}</span><i></i></span><span class="body"><b>${esc(s.name)}</b>${area(s)?`<span>${esc(area(s))}</span>`:''}${s.scene?`<em>${esc(s.scene)}</em>`:''}</span></button>`).join('')}</div>`}).join('');
+    return `<div class="sec" style="${regionStyle(sec.title,cur.color)}"><h3>${esc(sec.title)}</h3>${port?`<div class="boat">⛴ ${port}搭船前往</div>`:''}${sec.stops.map(s=>`<button type="button" class="stop" data-stop="${s.no}"><span class="rail"><i></i><span class="no">${s.no}</span><i></i></span><span class="body"><b>${esc(s.name)}</b>${area(s)?`<span>${esc(area(s))}</span>`:''}${s.scene?`<em>${esc(s.scene)}</em>`:''}</span></button>`).join('')}</div>`}).join('');
   return `<div class="rcard"><span class="nm">${esc(cur.name)}</span><span class="th">${esc(cur.type)}${cur.year?'・'+esc(cur.year):''}</span><span class="stat">${cur.stops.length} 站・${cur.secs.length} 段</span>${secs}${withBtns?`<div class="r-btns"><button type="button" class="btn-line" data-open><svg class="ic" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14"/></svg>路線地圖</button><button type="button" class="btn-line" data-dl><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載路線圖</button><button type="button" class="btn-line" data-txt><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載發布用文字</button></div>`:''}</div>`;
 }
 function applyColor(){document.documentElement.style.setProperty('--rc',cur.color);document.documentElement.style.setProperty('--soft',tint(cur.color))}
@@ -224,7 +237,7 @@ function arrows(line,group,avoid){
     L.marker(a,{interactive:false,keyboard:false,icon:L.divIcon({className:'route-arrow',iconSize:[18,18],html:`<svg viewBox="0 0 24 24" style="transform:rotate(${ang}deg)"><path d="M12 3l7 16-7-4-7 4z"/></svg>`})}).addTo(group);
   }
 }
-function popupHtml(s){return `<div class="pop"><b>${s.no}　${esc(s.name)}</b>${area(s)?`<div class="ar">${esc(area(s))}</div>`:''}<span class="wk">${esc(cur.name)}</span>${s.scene?`<div class="sc">${esc(s.scene)}</div>`:''}<a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener">導航前往</a></div>`}
+function popupHtml(s){return `<div class="pop" style="${regionStyle(s.sec,cur.color)}"><b>${s.no}　${esc(s.name)}</b>${area(s)?`<div class="ar">${esc(area(s))}</div>`:''}<span class="wk">${esc(cur.name)}</span>${s.scene?`<div class="sc">${esc(s.scene)}</div>`:''}<a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener">導航前往</a></div>`}
 async function drawRoute(){
   ensureMap();
   const seq=++drawSeq;
@@ -237,7 +250,7 @@ async function drawRoute(){
   ports.forEach(p=>{all.push(p.ll);if(!layer._ports)layer._ports={};if(layer._ports[p.name])return;layer._ports[p.name]=1;
     L.marker(p.ll,{icon:L.divIcon({className:'port-icon',html:'<span class="port-dot">⛴</span>',iconSize:[24,24],iconAnchor:[12,12]})}).addTo(layer).bindTooltip(p.name,{permanent:true,direction:'left',offset:[-12,0],className:'pin-name'})});
   w.stops.forEach(s=>{
-    marks[s.no]=L.marker([s.lat,s.lng],{zIndexOffset:500,icon:L.divIcon({className:'pin-icon',html:`<span class="pin-dot">${s.no}</span>`,iconSize:[24,24],iconAnchor:[12,12]})}).addTo(layer)
+    marks[s.no]=L.marker([s.lat,s.lng],{zIndexOffset:500,icon:L.divIcon({className:'pin-icon',html:`<span class="pin-dot" style="--rc:${regionColor(s.sec,w.color)}">${s.no}</span>`,iconSize:[24,24],iconAnchor:[12,12]})}).addTo(layer)
       .bindTooltip(s.name,{permanent:true,direction:'right',offset:[12,0],className:'pin-name'}).bindPopup(popupHtml(s));
   });
   setTimeout(()=>{map.invalidateSize();map.fitBounds(all,{padding:[30,30]});declutter()},60);
@@ -295,7 +308,7 @@ async function download(btn){
     g.setLineDash([]);
     g.font='700 22px "Noto Sans TC",sans-serif';
     const boxes=[];
-    w.stops.forEach(s=>{const [x,y]=P([s.lat,s.lng]);g.beginPath();g.arc(x,y,17,0,Math.PI*2);g.fillStyle=w.color;g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s.no,x,y+1)});
+    w.stops.forEach(s=>{const [x,y]=P([s.lat,s.lng]);g.beginPath();g.arc(x,y,17,0,Math.PI*2);g.fillStyle=regionColor(s.sec,w.color);g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s.no,x,y+1)});
     g.font='700 20px "Noto Sans TC",sans-serif';g.textAlign='left';
     w.stops.forEach(s=>{const [x,y]=P([s.lat,s.lng]);const tw=g.measureText(s.name).width+16;let bx=x+24,by=y-16;
       for(let k=0;k<8&&boxes.some(b=>!(bx+tw<b[0]||bx>b[0]+b[2]||by+32<b[1]||by>b[1]+b[3]));k++)by+=(k%2?-1:1)*34*(k+1);
@@ -308,7 +321,7 @@ async function download(btn){
     g.fillStyle=w.color;g.font='900 40px "Noto Sans TC",sans-serif';g.fillText(w.name,40,80);
     g.fillStyle='#8a6a50';g.font='700 24px "Noto Sans TC",sans-serif';g.fillText(`${w.type}${w.year?'・'+w.year:''}・${w.stops.length} 站`,40,122);
     let y=170;const lh=w.stops.length>10?66:78;
-    w.stops.forEach(s=>{g.beginPath();g.arc(56,y-8,18,0,Math.PI*2);g.fillStyle=w.color;g.fill();g.fillStyle='#fff';g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(s.no,56,y-2);g.textAlign='left';
+    w.stops.forEach(s=>{g.beginPath();g.arc(56,y-8,18,0,Math.PI*2);g.fillStyle=regionColor(s.sec,w.color);g.fill();g.fillStyle='#fff';g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(s.no,56,y-2);g.textAlign='left';
       g.fillStyle='#3a2a1e';g.font='700 24px "Noto Sans TC",sans-serif';g.fillText(s.name,88,y);
       g.fillStyle='#8a6a50';g.font='500 18px "Noto Sans TC",sans-serif';let sc=s.scene||'';while(sc&&g.measureText(sc).width>LW-110)sc=sc.slice(0,-1);if(sc!==(s.scene||''))sc=sc.slice(0,-1)+'…';g.fillText(sc,88,y+26);y+=lh});
     const a=document.createElement('a');a.download=`${w.name}_路線圖.png`;a.href=cv.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove();
