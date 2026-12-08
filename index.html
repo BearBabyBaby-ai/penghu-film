@@ -166,24 +166,25 @@ function parse(res){
   const wm=new Map();
   res.table.rows.forEach(r=>{
     const name=v(r,I.name),place=v(r,I.place),lat=parseFloat(v(r,I.lat)),lng=parseFloat(v(r,I.lng));
-    if(!name||!place||!isFinite(lat)||!isFinite(lng))return;
+    if(!name||!place)return;
     if(!wm.has(name))wm.set(name,{name,type:v(r,I.type),year:v(r,I.year),stops:[]});
     wm.get(name).stops.push({name:place,town:v(r,I.town),vil:v(r,I.vil),lat,lng,scene:v(r,I.scene),sec:v(r,I.sec)||'路線',ord:parseFloat(v(r,I.ord))});
   });
   const list=[...wm.values()];
-  list.forEach(w=>{w.stops.sort((a,b)=>(isFinite(a.ord)?a.ord:999)-(isFinite(b.ord)?b.ord:999));w.stops.forEach((s,i)=>s.no=pad(i+1));
-    w.secs=[];w.stops.forEach(s=>{const last=w.secs[w.secs.length-1];if(last&&last.title===s.sec)last.stops.push(s);else w.secs.push({title:s.sec,stops:[s]})});});
+  list.forEach(w=>{w.stops.sort((a,b)=>(isFinite(a.ord)?a.ord:999)-(isFinite(b.ord)?b.ord:999));const entries=w.stops;w.stops=entries.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lng));w.stops.forEach((s,i)=>s.no=pad(i+1));w.pending=entries.length-w.stops.length;
+    w.secs=[];entries.forEach(s=>{const last=w.secs[w.secs.length-1];if(last&&last.title===s.sec)last.stops.push(s);else w.secs.push({title:s.sec,stops:[s]})});});
   list.sort((a,b)=>(b.year?+b.year:-1)-(a.year?+a.year:-1));
   list.forEach((w,i)=>{w.color=PALETTE[i%PALETTE.length];w.key='w'+i});
-  return list;
+  return list.filter(w=>w.stops.length);
 }
+const countText=w=>w.stops.length+' 站'+(w.pending?'・'+w.pending+' 處待定位':'');
 const area=s=>[s.town,s.vil].filter(Boolean).join('／');
 function selectHtml(id){return `<div class="rsel-row"><label for="${id}">電影路線</label><select id="${id}" data-rsel>${WORKS.map(w=>`<option value="${w.key}"${w===cur?' selected':''}>${esc(w.name)}（${esc(w.type)}${w.year?'・'+esc(w.year):''}）</option>`).join('')}</select></div>`}
 function cardHtml(withBtns){
   const secs=cur.secs.map(sec=>{
     const port=isBoat(sec.title)?(seaKey(sec.title,sec.stops[0].lat)==='jibei'||seaKey(sec.title,sec.stops[0].lat)==='xianjiao'?PORT_N.name:PORT_S.name):'';
-    return `<div class="sec" style="${regionStyle(sec.title,cur.color)}"><h3>${esc(sec.title)}</h3>${port?`<div class="boat">⛴ ${port}搭船前往</div>`:''}${sec.stops.map(s=>`<button type="button" class="stop" data-stop="${s.no}"><span class="rail"><i></i><span class="no">${s.no}</span><i></i></span><span class="body"><b>${esc(s.name)}</b>${area(s)?`<span>${esc(area(s))}</span>`:''}${s.scene?`<em>${esc(s.scene)}</em>`:''}</span></button>`).join('')}</div>`}).join('');
-  return `<div class="rcard"><span class="nm">${esc(cur.name)}</span><span class="th">${esc(cur.type)}${cur.year?'・'+esc(cur.year):''}</span><span class="stat">${cur.stops.length} 站・${cur.secs.length} 段</span>${secs}${withBtns?`<div class="r-btns"><button type="button" class="btn-line" data-open><svg class="ic" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14"/></svg>路線地圖</button><button type="button" class="btn-line" data-dl><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載路線圖</button><button type="button" class="btn-line" data-txt><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載發布用文字</button></div>`:''}</div>`;
+    return `<div class="sec" style="${regionStyle(sec.title,cur.color)}"><h3>${esc(sec.title)}</h3>${port?`<div class="boat">⛴ ${port}搭船前往</div>`:''}${sec.stops.map(s=>`<button type="button" class="stop" ${s.no?`data-stop="${s.no}"`:'disabled'}><span class="rail"><i></i><span class="no">${s.no||'—'}</span><i></i></span><span class="body"><b>${esc(s.name)}${s.no?'':'（待定位）'}</b>${area(s)?`<span>${esc(area(s))}</span>`:''}${s.scene?`<em>${esc(s.scene)}</em>`:''}</span></button>`).join('')}</div>`}).join('');
+  return `<div class="rcard"><span class="nm">${esc(cur.name)}</span><span class="th">${esc(cur.type)}${cur.year?'・'+esc(cur.year):''}</span><span class="stat">${countText(cur)}・${cur.secs.length} 段</span>${secs}${withBtns?`<div class="r-btns"><button type="button" class="btn-line" data-open><svg class="ic" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14"/></svg>路線地圖</button><button type="button" class="btn-line" data-dl><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載路線圖</button><button type="button" class="btn-line" data-txt><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>下載發布用文字</button></div>`:''}</div>`;
 }
 function applyColor(){document.documentElement.style.setProperty('--rc',cur.color);document.documentElement.style.setProperty('--soft',tint(cur.color))}
 function renderHome(){$('homeRoute').innerHTML=selectHtml('selHome')+cardHtml(true)}
@@ -198,9 +199,11 @@ function ensureMap(){
   map.on('zoomend moveend',declutter);
 }
 let roadQueue=Promise.resolve();
+const roadRequests=new Map();
 function fetchRoad(points){
+  const coords=points.map(([a,b])=>b.toFixed(7)+','+a.toFixed(7)).join(';');
+  if(roadRequests.has(coords))return roadRequests.get(coords);
   const job=roadQueue.then(async()=>{
-    const coords=points.map(([a,b])=>b.toFixed(7)+','+a.toFixed(7)).join(';');
     const r=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords+'?overview=full&geometries=geojson',{signal:AbortSignal.timeout(20000)});
     if(!r.ok)throw new Error('road');
     const d=await r.json();const line=d?.routes?.[0]?.geometry?.coordinates;
@@ -208,33 +211,36 @@ function fetchRoad(points){
     return line.map(([x,y])=>[y,x]);
   });
   roadQueue=job.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,1050)));
+  roadRequests.set(coords,job);
+  job.catch(()=>roadRequests.delete(coords));
   return job;
 }
 /* 依段落組出：陸路（沿道路）與海路（搭船航線） */
 function buildLegs(w){
-  const legs=[];let road=[];let ports=[];
-  const flush=()=>{if(road.length>=2)legs.push({type:'road',pts:road});road=[]};
+  const legs=[],ports=[];let road=[],section=w.stops[0].sec;
+  const flush=()=>{if(road.length>=2)legs.push({type:'road',sec:section,pts:road});road=[]};
   w.stops.forEach((s,i)=>{
     const prev=w.stops[i-1];
     const boatNow=isBoat(s.sec),boatPrev=prev&&isBoat(prev.sec);
     if(!prev){
-      if(boatNow){const k=seaKey(s.sec,s.lat);const sea=SEA[k];legs.push({type:'sea',pts:sea});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[sea.length-1]]}
+      if(boatNow){const k=seaKey(s.sec,s.lat);const sea=SEA[k];legs.push({type:'sea',sec:s.sec,pts:sea});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[sea.length-1]]}
       road.push([s.lat,s.lng]);return;
     }
-    if(s.sec===prev.sec||(!boatNow&&!boatPrev)){road.push([s.lat,s.lng]);return}
-    if(boatPrev){const k=seaKey(prev.sec,prev.lat);const sea=SEA[k];road.push(sea[sea.length-1]);flush();legs.push({type:'sea',pts:[...sea].reverse()});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[0]]}
-    if(boatNow){const k=seaKey(s.sec,s.lat);const sea=SEA[k];road.push(sea[0]);flush();legs.push({type:'sea',pts:sea});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[sea.length-1]]}
-    road.push([s.lat,s.lng]);
+    if(s.sec===prev.sec){road.push([s.lat,s.lng]);return}
+    if(!boatNow&&!boatPrev){flush();road=[[prev.lat,prev.lng]]}
+    if(boatPrev){const k=seaKey(prev.sec,prev.lat);const sea=SEA[k];road.push(sea[sea.length-1]);flush();legs.push({type:'sea',sec:prev.sec,pts:[...sea].reverse()});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[0]]}
+    if(boatNow){const k=seaKey(s.sec,s.lat);const sea=SEA[k];road.push(sea[0]);flush();legs.push({type:'sea',sec:s.sec,pts:sea});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[sea.length-1]]}
+    section=s.sec;road.push([s.lat,s.lng]);
   });
   flush();
   return {legs,ports};
 }
-function arrows(line,group,avoid){
+function arrows(line,group,avoid,color){
   for(let i=20;i<line.length-1;i+=40){
     const a=line[i],b=line[i+1];
     if(avoid.some(p=>Math.hypot(p[0]-a[0],p[1]-a[1])<0.004))continue;
     const ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
-    L.marker(a,{interactive:false,keyboard:false,icon:L.divIcon({className:'route-arrow',iconSize:[18,18],html:`<svg viewBox="0 0 24 24" style="transform:rotate(${ang}deg)"><path d="M12 3l7 16-7-4-7 4z"/></svg>`})}).addTo(group);
+    L.marker(a,{interactive:false,keyboard:false,icon:L.divIcon({className:'route-arrow',iconSize:[18,18],html:`<svg viewBox="0 0 24 24" style="--rc:${color};transform:rotate(${ang}deg)"><path d="M12 3l7 16-7-4-7 4z"/></svg>`})}).addTo(group);
   }
 }
 function popupHtml(s){return `<div class="pop" style="${regionStyle(s.sec,cur.color)}"><b>${s.no}　${esc(s.name)}</b>${area(s)?`<div class="ar">${esc(area(s))}</div>`:''}<span class="wk">${esc(cur.name)}</span>${s.scene?`<div class="sc">${esc(s.scene)}</div>`:''}<a href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener">導航前往</a></div>`}
@@ -243,7 +249,7 @@ async function drawRoute(){
   const seq=++drawSeq;
   if(layer)layer.remove();
   layer=L.layerGroup().addTo(map);marks={};
-  const w=cur,color=w.color;
+  const w=cur;
   const pts=w.stops.map(s=>[s.lat,s.lng]);
   const {legs,ports}=buildLegs(w);
   const all=[...pts];
@@ -255,16 +261,17 @@ async function drawRoute(){
   });
   setTimeout(()=>{map.invalidateSize();map.fitBounds(all,{padding:[30,30]});declutter()},60);
   for(const leg of legs){
+    const color=regionColor(leg.sec,w.color);
     if(leg.type==='sea'){L.polyline(leg.pts,{color,weight:3,dashArray:'8 8'}).addTo(layer);continue}
     try{
       const line=await fetchRoad(leg.pts);
       if(seq!==drawSeq)return;
       L.polyline(line,{color,weight:5,opacity:.9}).addTo(layer);
-      arrows(line,layer,pts);
+      arrows(line,layer,pts,color);
       leg.line=line;
     }catch(e){if(seq!==drawSeq)return}
   }
-  cur._legs=legs;cur._ports=ports;
+  w._legs=legs;
   declutter();
 }
 function declutter(){
@@ -285,58 +292,177 @@ addEventListener('popstate',()=>{if(!isPC()&&!$('rmap').hidden)closeMap()});
 /* 下載路線圖：左邊作品與點位資訊，右邊路線地圖 */
 function lon2x(l,z){return (l+180)/360*Math.pow(2,z)*256}
 function lat2y(a,z){const r=a*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z)*256}
-function loadImg(src){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
+function loadImg(src){
+  return new Promise(resolve=>{
+    const img=new Image();
+    const finish=value=>{clearTimeout(timer);img.onload=img.onerror=null;resolve(value)};
+    const timer=setTimeout(()=>finish(null),15000);
+    img.crossOrigin='anonymous';img.onload=()=>finish(img);img.onerror=()=>finish(null);img.src=src;
+  });
+}
+const exportFont=(size,weight)=>weight+' '+size+'px "Noto Sans TC",sans-serif';
+function wrapText(g,text,width){
+  const lines=[];
+  for(const paragraph of String(text||'').split('\n')){
+    let line='';
+    for(const ch of paragraph){
+      if(line&&g.measureText(line+ch).width>width){lines.push(line);line=''}
+      line+=ch;
+    }
+    if(line)lines.push(line);
+  }
+  return lines;
+}
+function listLayout(g,w,width){
+  const rows=[];
+  let y=120;
+  for(const sec of w.secs){
+    const color=regionColor(sec.title,w.color);
+    rows.push({header:sec.title,color,y});y+=43;
+    for(const stop of sec.stops){
+      g.font=exportFont(23,700);
+      const name=wrapText(g,stop.name+(stop.no?'':'（待定位）'),width-108);
+      g.font=exportFont(18,500);
+      const scene=wrapText(g,stop.scene,width-108);
+      rows.push({stop,color,name,scene,y});
+      y+=name.length*30+scene.length*25+14;
+    }
+    y+=10;
+  }
+  return {rows,height:y+24};
+}
+function drawList(g,w,width,height,rows){
+  g.fillStyle='#fffaf0';g.fillRect(0,0,width,height);
+  g.fillStyle=w.color;g.fillRect(0,0,9,height);
+  g.textBaseline='top';g.font=exportFont(38,900);g.fillText(w.name,36,22,width-72);
+  g.fillStyle='#795a42';g.font=exportFont(22,700);
+  g.fillText([w.type,w.year,countText(w)].filter(Boolean).join('・'),37,74);
+  for(const r of rows){
+    if(r.header){
+      g.fillStyle=tint(r.color);g.fillRect(26,r.y-2,width-50,34);
+      g.fillStyle=r.color;g.font=exportFont(22,800);g.fillText(r.header,37,r.y+2);
+      continue;
+    }
+    if(r.stop.no){
+      g.fillStyle=r.color;g.beginPath();g.arc(51,r.y+13,16,0,2*Math.PI);g.fill();
+      g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=exportFont(15,800);
+      g.fillText(r.stop.no,51,r.y+13);g.textAlign='left';g.textBaseline='top';
+    }
+    let y=r.y;g.fillStyle='#392b21';g.font=exportFont(23,700);
+    for(const line of r.name){g.fillText(line,79,y);y+=30}
+    g.fillStyle='#735944';g.font=exportFont(18,500);
+    for(const line of r.scene){g.fillText(line,79,y);y+=25}
+  }
+}
+function drawLabels(g,labels,left,right,height){
+  // Each side has its own vertical slots. Keep the callout near its anchor
+  // unless another location occupies that space.
+  const mid=(left+right)/2,gap=39;
+  labels.sort((a,b)=>a.x-b.x);
+  const cut=Math.ceil(labels.length/2);
+  for(const [side,group] of [[-1,labels.slice(0,cut)],[1,labels.slice(cut)]]){
+    group.sort((a,b)=>a.y-b.y||a.x-b.x);
+    let last=12;
+    for(const p of group){p.cy=Math.max(last+gap,p.y);last=p.cy}
+    last=height-32+gap;
+    for(const p of [...group].reverse()){p.cy=Math.min(p.cy,last-gap);last=p.cy}
+    for(const p of group){
+      const near=labels.filter(q=>Math.abs(q.y-p.cy)<25).sort((a,b)=>side<0?b.x-a.x:a.x-b.x);
+      if(side<0){
+        let end=Math.min(mid-5,p.x-20);
+        for(const q of near)if(q.x>=end-p.width-9&&q.x<=end+9)end=q.x-14;
+        p.bx=Math.max(left+8,end-p.width);p.edge=p.bx+p.width;
+      }else{
+        let start=Math.max(mid+5,p.x+20);
+        for(const q of near)if(q.x>=start-9&&q.x<=start+p.width+9)start=q.x+14;
+        p.bx=Math.min(right-8-p.width,start);p.edge=p.bx;
+      }
+    }
+  }
+  g.lineWidth=1.6;
+  for(const p of labels){
+    g.strokeStyle=p.color;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.edge,p.cy);g.stroke();
+  }
+  for(const p of labels){
+    g.fillStyle=p.color;g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.arc(p.x,p.y,5,0,Math.PI*2);g.fill();g.stroke();
+    g.fillStyle='#fff';g.strokeStyle=p.color;g.beginPath();g.roundRect(p.bx,p.cy-16,p.width,32,8);g.fill();g.stroke();
+    g.fillStyle=p.color;g.beginPath();g.arc(p.bx+18,p.cy,14,0,2*Math.PI);g.fill();
+    g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=exportFont(14,800);g.fillText(p.stop.no,p.bx+18,p.cy);
+    g.textAlign='left';g.fillStyle='#392b21';g.font=exportFont(19,700);g.fillText(p.stop.name,p.bx+39,p.cy,p.width-46);
+  }
+}
 async function download(btn){
-  const w=cur;if(btn)btn.disabled=true;
+  const w=cur;
+  if(!w||btn?.disabled)return;
+  if(btn)btn.disabled=true;
   try{
     const legs=w._legs||buildLegs(w).legs;
-    for(const leg of legs)if(leg.type==='road'&&!leg.line){try{leg.line=await fetchRoad(leg.pts)}catch(e){leg.line=null}}
-    const W=1800,H=1100,LW=600,MW=W-LW,pad=60;
-    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
-    const pts=w.stops.map(s=>[s.lat,s.lng]);const all=[...pts];(w._ports||[]).forEach(p=>all.push(p.ll));
-    const la=all.map(p=>p[0]),lo=all.map(p=>p[1]);
-    let z=16;for(;z>8;z--){const dx=lon2x(Math.max(...lo),z)-lon2x(Math.min(...lo),z),dy=lat2y(Math.min(...la),z)-lat2y(Math.max(...la),z);if(dx<=MW-pad*2-160&&dy<=H-pad*2)break}
-    const cx=(lon2x(Math.max(...lo),z)+lon2x(Math.min(...lo),z))/2,cy=(lat2y(Math.min(...la),z)+lat2y(Math.max(...la),z))/2;
-    const ox=cx-MW/2,oy=cy-H/2;const P=([a,b])=>[LW+lon2x(b,z)-ox,lat2y(a,z)-oy];
-    g.fillStyle='#fff';g.fillRect(0,0,W,H);
-    const t0x=Math.floor(ox/256),t1x=Math.floor((ox+MW)/256),t0y=Math.floor(oy/256),t1y=Math.floor((oy+H)/256);const jobs=[];
-    for(let tx=t0x;tx<=t1x;tx++)for(let ty=t0y;ty<=t1y;ty++)jobs.push(loadImg(`https://${'abcd'[Math.abs(tx+ty)%4]}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${tx}/${ty}.png?key=cb1_3qao_1_baf91fd3ee5516cb4c7af7dd`).then(im=>({im,tx,ty})));
-    g.save();g.beginPath();g.rect(LW,0,MW,H);g.clip();
-    (await Promise.all(jobs)).forEach(({im,tx,ty})=>{if(im)g.drawImage(im,LW+tx*256-ox,ty*256-oy)});
+    for(const leg of legs)if(leg.type==='road'&&!leg.line){
+      try{leg.line=await fetchRoad(leg.pts)}catch{ /* The map explicitly flags missing roads. */ }
+    }
+    const cv=document.createElement('canvas'),g=cv.getContext('2d'),lw=750;
+    const list=listLayout(g,w,lw);
+    const h=Math.max(950,list.height,Math.ceil(w.stops.length/2)*39+110);
+    g.font=exportFont(19,700);
+    const labels=w.stops.map(stop=>({stop,color:regionColor(stop.sec,w.color),width:g.measureText(stop.name).width+49}));
+    const margin=Math.max(...labels.map(p=>p.width))+30;
+    const width=Math.max(1950,Math.ceil(h*1.43),lw+2*margin+650),mw=width-lw;
+    cv.width=width;cv.height=h;
+    drawList(g,w,lw,h,list.rows);
+    const points=w.stops.map(s=>[s.lat,s.lng]);
+    for(const leg of legs)for(const point of leg.line||leg.pts)points.push(point);
+    let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+    for(const [lat,lng] of points){
+      const x=lon2x(lng,0),y=lat2y(lat,0);
+      xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
+    }
+    const scale=Math.min(2**16,(mw-2*margin)/Math.max(xmax-xmin,0.00001),(h-140)/Math.max(ymax-ymin,0.00001));
+    const z=Math.max(0,Math.round(Math.log2(scale))),tileSize=256*scale/2**z;
+    const ox=(xmin+xmax)*scale/2-mw/2,oy=(ymin+ymax)*scale/2-h/2;
+    const project=([a,b])=>[lw+lon2x(b,0)*scale-ox,lat2y(a,0)*scale-oy];
+    g.save();g.beginPath();g.rect(lw,0,mw,h);g.clip();
+    g.fillStyle='#eaf1f2';g.fillRect(lw,0,mw,h);
+    const jobs=[];
+    for(let x=Math.floor(ox/tileSize);x<Math.ceil((ox+mw)/tileSize);x++){
+      for(let y=Math.floor(oy/tileSize);y<Math.ceil((oy+h)/tileSize);y++){
+        const url=TILE.replace('{s}','abcd'[Math.abs(x+y)%4]).replace('{z}',z).replace('{x}',x).replace('{y}',y);
+        jobs.push(loadImg(url).then(img=>{
+          if(!img)return false;
+          g.drawImage(img,lw+x*tileSize-ox,y*tileSize-oy,tileSize+.35,tileSize+.35);return true;
+        }));
+      }
+    }
+    const tiles=await Promise.all(jobs);
     g.lineCap='round';g.lineJoin='round';
-    legs.forEach(leg=>{const line=leg.type==='sea'?leg.pts:(leg.line||leg.pts);g.beginPath();line.forEach((p,i)=>{const [x,y]=P(p);i?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle=w.color;g.lineWidth=leg.type==='sea'?4:7;g.setLineDash(leg.type==='sea'?[12,12]:[]);g.stroke()});
+    for(const leg of legs){
+      const sea=leg.type==='sea',line=sea?leg.pts:leg.line;
+      if(!line)continue;
+      g.beginPath();line.forEach((p,i)=>{const [x,y]=project(p);i?g.lineTo(x,y):g.moveTo(x,y)});
+      g.strokeStyle=regionColor(leg.sec,w.color);g.lineWidth=sea?4:6;g.setLineDash(sea?[11,9]:[]);g.stroke();
+    }
     g.setLineDash([]);
-    g.font='700 22px "Noto Sans TC",sans-serif';
-    const boxes=[];
-    w.stops.forEach(s=>{const [x,y]=P([s.lat,s.lng]);g.beginPath();g.arc(x,y,17,0,Math.PI*2);g.fillStyle=regionColor(s.sec,w.color);g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(s.no,x,y+1)});
-    g.font='700 20px "Noto Sans TC",sans-serif';g.textAlign='left';
-    w.stops.forEach(s=>{const [x,y]=P([s.lat,s.lng]);const tw=g.measureText(s.name).width+16;let bx=x+24,by=y-16;
-      for(let k=0;k<8&&boxes.some(b=>!(bx+tw<b[0]||bx>b[0]+b[2]||by+32<b[1]||by>b[1]+b[3]));k++)by+=(k%2?-1:1)*34*(k+1);
-      if(bx+tw>W-10)bx=x-24-tw;boxes.push([bx,by,tw,32]);
-      g.fillStyle='rgba(255,255,255,.95)';g.strokeStyle='#ffe0b8';g.lineWidth=1.5;g.beginPath();g.roundRect(bx,by,tw,32,8);g.fill();g.stroke();
-      g.fillStyle='#3a2a1e';g.textBaseline='middle';g.fillText(s.name,bx+8,by+17)});
-    g.restore();
-    g.fillStyle='#fffaf0';g.fillRect(0,0,LW,H);g.fillStyle=w.color;g.fillRect(0,0,10,H);
-    g.textBaseline='alphabetic';g.textAlign='left';
-    g.fillStyle=w.color;g.font='900 40px "Noto Sans TC",sans-serif';g.fillText(w.name,40,80);
-    g.fillStyle='#8a6a50';g.font='700 24px "Noto Sans TC",sans-serif';g.fillText(`${w.type}${w.year?'・'+w.year:''}・${w.stops.length} 站`,40,122);
-    let y=170;const lh=w.stops.length>10?66:78;
-    w.stops.forEach(s=>{g.beginPath();g.arc(56,y-8,18,0,Math.PI*2);g.fillStyle=regionColor(s.sec,w.color);g.fill();g.fillStyle='#fff';g.font='800 16px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(s.no,56,y-2);g.textAlign='left';
-      g.fillStyle='#3a2a1e';g.font='700 24px "Noto Sans TC",sans-serif';g.fillText(s.name,88,y);
-      g.fillStyle='#8a6a50';g.font='500 18px "Noto Sans TC",sans-serif';let sc=s.scene||'';while(sc&&g.measureText(sc).width>LW-110)sc=sc.slice(0,-1);if(sc!==(s.scene||''))sc=sc.slice(0,-1)+'…';g.fillText(sc,88,y+26);y+=lh});
-    const a=document.createElement('a');a.download=`${w.name}_路線圖.png`;a.href=cv.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove();
+    for(const p of labels)[p.x,p.y]=project([p.stop.lat,p.stop.lng]);
+    drawLabels(g,labels,lw,width,h);
+    const footer=['© OpenStreetMap contributors · © CARTO'];
+    if(tiles.includes(false))footer.push(tiles.some(Boolean)?'部分底圖未載入':'底圖未載入');
+    const roads=legs.filter(l=>l.type==='road');
+    if(roads.some(l=>!l.line))footer.push(roads.some(l=>l.line)?'部分道路未載入':'道路未載入');
+    const note=footer.join('　');g.font=exportFont(14,500);g.textBaseline='bottom';
+    g.fillStyle='#fff';g.fillRect(lw,h-25,g.measureText(note).width+20,25);
+    g.fillStyle='#425257';g.fillText(note,lw+8,h-4);g.restore();
+    const a=document.createElement('a');a.download=w.name+'_路線圖.png';a.href=cv.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove();
   }finally{if(btn)btn.disabled=false}
 }
 
 /* 下載發布用文字：作品與沿途點位轉成 .txt */
 function downloadText(){
   const w=cur;if(!w)return;
-  const lines=['【'+w.name+'】',`${w.type}${w.year?'・'+w.year:''}・${w.stops.length} 站`];
+  const lines=['【'+w.name+'】',`${w.type}${w.year?'・'+w.year:''}・${countText(w)}`];
   w.secs.forEach(sec=>{
     lines.push('');
     if(w.secs.length>1)lines.push('〔'+sec.title+'〕');
     if(isBoat(sec.title)){const k=seaKey(sec.title,sec.stops[0].lat);lines.push('⛴ '+(k==='jibei'||k==='xianjiao'?PORT_N.name:PORT_S.name)+'搭船前往')}
-    sec.stops.forEach(st=>{lines.push(st.no+'. '+st.name+(area(st)?'（'+area(st)+'）':''));if(st.scene)lines.push('　劇中場景：'+st.scene)});
+    sec.stops.forEach(st=>{lines.push((st.no?st.no+'. ':'〔待定位〕')+st.name+(area(st)?'（'+area(st)+'）':''));if(st.scene)lines.push('　劇中場景：'+st.scene)});
   });
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
@@ -369,3 +495,4 @@ loadSheet().then(res=>{
 </script>
 </body>
 </html>
+
