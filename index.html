@@ -354,34 +354,97 @@ function drawList(g,w,width,height,rows){
     for(const line of r.scene){g.fillText(line,79,y);y+=25}
   }
 }
-function drawLabels(g,labels,left,right,height){
-  // Each side has its own vertical slots. Keep the callout near its anchor
-  // unless another location occupies that space.
-  const mid=(left+right)/2,gap=39;
-  labels.sort((a,b)=>a.x-b.x);
-  const cut=Math.ceil(labels.length/2);
-  for(const [side,group] of [[-1,labels.slice(0,cut)],[1,labels.slice(cut)]]){
-    group.sort((a,b)=>a.y-b.y||a.x-b.x);
-    let last=12;
-    for(const p of group){p.cy=Math.max(last+gap,p.y);last=p.cy}
-    last=height-32+gap;
-    for(const p of [...group].reverse()){p.cy=Math.min(p.cy,last-gap);last=p.cy}
-    for(const p of group){
-      const near=labels.filter(q=>Math.abs(q.y-p.cy)<25).sort((a,b)=>side<0?b.x-a.x:a.x-b.x);
-      if(side<0){
-        let end=Math.min(mid-5,p.x-20);
-        for(const q of near)if(q.x>=end-p.width-9&&q.x<=end+9)end=q.x-14;
-        p.bx=Math.max(left+8,end-p.width);p.edge=p.bx+p.width;
-      }else{
-        let start=Math.max(mid+5,p.x+20);
-        for(const q of near)if(q.x>=start-9&&q.x<=start+p.width+9)start=q.x+14;
-        p.bx=Math.min(right-8-p.width,start);p.edge=p.bx;
+// Keep labels local to their own pins. Neighbouring pins can use any side,
+// including above and below, without sharing a row across the entire map.
+function placeLabels(labels,left,right,height){
+  const clamp=(n,low,high)=>Math.min(high,Math.max(low,n));
+  const gap=24,half=16;
+  const orient=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const crosses=(a,b,c,d)=>orient(a,b,c)*orient(a,b,d)<0&&orient(c,d,a)*orient(c,d,b)<0;
+  function through(a,b,r){
+    const x=clamp(a.x,r.bx-3,r.bx+r.width+3),y=clamp(a.y,r.cy-half-3,r.cy+half+3);
+    if(x===a.x&&y===a.y)return true;
+    const corners=[{x:r.bx-3,y:r.cy-half-3},{x:r.bx+r.width+3,y:r.cy-half-3},
+      {x:r.bx+r.width+3,y:r.cy+half+3},{x:r.bx-3,y:r.cy+half+3}];
+    return corners.some((c,i)=>crosses(a,b,c,corners[(i+1)%4]));
+  }
+  function attached(p,bx,cy){
+    return {bx,cy,width:p.width,tip:{x:clamp(p.x,bx,bx+p.width),y:clamp(p.y,cy-half,cy+half)}};
+  }
+  const candidates=new Map();
+  for(const p of labels){
+    const near=labels.filter(q=>q!==p&&Math.hypot(q.x-p.x,q.y-p.y)<230);
+    const pool=[];
+    // Sample the boundary of successively larger rectangles around the pin.
+    for(const distance of [14,24,37,54,76,105,145,200,280]){
+      for(const f of [0,.22,.5,.78,1]){
+        for(const [bx,cy] of [
+          [p.x+distance,p.y+(f-.5)*(32+2*distance)],
+          [p.x-p.width-distance,p.y+(f-.5)*(32+2*distance)],
+          [p.x-f*p.width+(1-2*f)*distance,p.y-half-distance],
+          [p.x-f*p.width+(1-2*f)*distance,p.y+half+distance]
+        ]){
+          if(bx<left+8||bx+p.width>right-8||cy<half+8||cy>height-half-29)continue;
+          if(labels.some(q=>q.x>=bx-9&&q.x<=bx+p.width+9&&Math.abs(q.y-cy)<=half+9))continue;
+          const box=attached(p,bx,cy),length=Math.hypot(box.tip.x-p.x,box.tip.y-p.y);
+          // Spare quiet space around other points, so adjacent stops fan out.
+          const crowd=near.reduce((sum,q)=>sum+Math.max(0,68-Math.hypot(q.x-clamp(q.x,bx,bx+p.width),q.y-clamp(q.y,cy-half,cy+half))),0);
+          box.cost=length+.24*crowd+.06*Math.abs(cy-p.y);
+          pool.push(box);
+        }
       }
     }
+    pool.sort((a,b)=>a.cost-b.cost);
+    candidates.set(p,pool);
   }
+  const order=labels.slice().sort((p,q)=>candidates.get(p).length-candidates.get(q).length);
+  function layout(sequence){
+    const placed=[];
+    let cost=0;
+    for(const p of sequence){
+      let best,score=Infinity;
+      function consider(box){
+        if(box.cost>=score)return;
+        let value=box.cost;
+        for(const q of placed){
+          if(box.bx<q.bx+q.width+gap&&box.bx+box.width+gap>q.bx&&Math.abs(box.cy-q.cy)<32+gap)return;
+          if(through(p,box.tip,q)||through(q.pin,q.tip,box))value+=1200;
+          if(crosses(p,box.tip,q.pin,q.tip))value+=400;
+        }
+        if(value<score){score=value;best=box}
+      }
+      for(const box of candidates.get(p)){if(box.cost>=score)break;consider(box)}
+      if(!best){
+        // Unusually dense works can use the map margins, which are reserved
+        // by the projection and guaranteed to fit the widest name.
+        for(let cy=half+8;cy<=height-half-29;cy+=32+gap){
+          for(const bx of [left+8,right-p.width-8]){
+            const box=attached(p,bx,cy);
+            box.cost=Math.hypot(box.tip.x-p.x,box.tip.y-p.y);
+            consider(box);
+          }
+        }
+      }
+      if(!best)return null;
+      placed.push({...best,pin:p});cost+=score;
+    }
+    return {placed,cost};
+  }
+  const attempts=[order,order.slice().reverse(),labels].map(layout).filter(Boolean);
+  const packed=attempts.sort((a,b)=>a.cost-b.cost)[0];
+  if(!packed){
+    // Deterministic last resort for coincident pins in arbitrarily large lists.
+    const sorted=labels.slice().sort((a,b)=>a.y-b.y);
+    sorted.forEach((p,i)=>Object.assign(p,attached(p,i%2?right-p.width-8:left+8,24+Math.floor(i/2)*(32+gap))));
+    return;
+  }
+  for(const {pin,bx,cy,tip} of packed.placed)Object.assign(pin,{bx,cy,tip});
+}
+function drawLabels(g,labels,left,right,height){
+  placeLabels(labels,left,right,height);
   g.lineWidth=1.6;
   for(const p of labels){
-    g.strokeStyle=p.color;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.edge,p.cy);g.stroke();
+    g.strokeStyle=p.color;g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.tip.x,p.tip.y);g.stroke();
   }
   for(const p of labels){
     g.fillStyle=p.color;g.strokeStyle='#fff';g.lineWidth=1.5;g.beginPath();g.arc(p.x,p.y,5,0,Math.PI*2);g.fill();g.stroke();
@@ -402,7 +465,7 @@ async function download(btn){
     }
     const cv=document.createElement('canvas'),g=cv.getContext('2d'),lw=750;
     const list=listLayout(g,w,lw);
-    const h=Math.max(950,list.height,Math.ceil(w.stops.length/2)*39+110);
+    const h=Math.max(950,list.height,Math.ceil(w.stops.length/2)*56+110);
     g.font=exportFont(19,700);
     const labels=w.stops.map(stop=>({stop,color:regionColor(stop.sec,w.color),width:g.measureText(stop.name).width+49}));
     const margin=Math.max(...labels.map(p=>p.width))+30;
@@ -495,4 +558,5 @@ loadSheet().then(res=>{
 </script>
 </body>
 </html>
+
 
