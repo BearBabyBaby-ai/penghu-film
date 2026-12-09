@@ -462,6 +462,22 @@ function drawLabels(g,labels,left,right,height){
     }
   }
 }
+function sizeExportCanvas(canvas, context, width, height){
+  const edgeLimit=8192;
+  const pixelBudget=36_000_000;
+  const scale=Math.min(2,edgeLimit/Math.max(width,height),Math.sqrt(pixelBudget/(width*height)));
+  canvas.width=Math.round(width*scale);
+  canvas.height=Math.round(height*scale);
+  try{
+    context.getImageData(0,0,1,1);
+  }catch{
+    // Some browsers limit the backing store to 16 megapixels.
+    const safeScale=Math.min(scale,Math.sqrt(16_000_000/(width*height)));
+    canvas.width=Math.floor(width*safeScale);
+    canvas.height=Math.floor(height*safeScale);
+  }
+  context.scale(canvas.width/width,canvas.height/height);
+}
 async function download(btn){
   const w=cur;
   if(!w||btn?.disabled)return;
@@ -471,6 +487,7 @@ async function download(btn){
     for(const leg of legs)if(leg.type==='road'&&!leg.line){
       try{leg.line=await fetchRoad(leg.pts)}catch{ /* The map explicitly flags missing roads. */ }
     }
+    await document.fonts.ready;
     const cv=document.createElement('canvas'),g=cv.getContext('2d'),lw=750;
     const list=listLayout(g,w,lw);
     const h=Math.max(950,list.height,Math.ceil(w.stops.length/2)*56+110);
@@ -478,7 +495,7 @@ async function download(btn){
     const labels=w.stops.map(stop=>({stop,color:regionColor(stop.sec,w.color),width:stop.name?g.measureText(stop.name).width+49:36}));
     const margin=Math.max(...labels.map(p=>p.width))+30;
     const width=Math.max(1950,Math.ceil(h*1.43),lw+2*margin+650),mw=width-lw;
-    cv.width=width;cv.height=h;
+    sizeExportCanvas(cv,g,width,h);
     drawList(g,w,lw,h,list.rows);
     const points=w.stops.map(s=>[s.lat,s.lng]);
     for(const leg of legs)for(const point of leg.line||leg.pts)points.push(point);
@@ -496,7 +513,7 @@ async function download(btn){
     const jobs=[];
     for(let x=Math.floor(ox/tileSize);x<Math.ceil((ox+mw)/tileSize);x++){
       for(let y=Math.floor(oy/tileSize);y<Math.ceil((oy+h)/tileSize);y++){
-        const url=TILE.replace('{s}','abcd'[Math.abs(x+y)%4]).replace('{z}',z).replace('{x}',x).replace('{y}',y);
+        const url=TILE.replace('.png','@2x.png').replace('{s}','abcd'[Math.abs(x+y)%4]).replace('{z}',z).replace('{x}',x).replace('{y}',y);
         jobs.push(loadImg(url).then(img=>{
           if(!img)return false;
           g.drawImage(img,lw+x*tileSize-ox,y*tileSize-oy,tileSize+.35,tileSize+.35);return true;
@@ -521,7 +538,16 @@ async function download(btn){
     const note=footer.join('　');g.font=exportFont(14,500);g.textBaseline='bottom';
     g.fillStyle='#fff';g.fillRect(lw,h-25,g.measureText(note).width+20,25);
     g.fillStyle='#425257';g.fillText(note,lw+8,h-4);g.restore();
-    const a=document.createElement('a');a.download=w.name+'_路線圖.png';a.href=cv.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove();
+    const png=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));
+    if(!png)throw new Error('PNG export failed');
+    const url=URL.createObjectURL(png);
+    const a=document.createElement('a');
+    a.download=w.name+'_路線圖.png';
+    a.href=url;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(error){
+    console.error(error);
+    alert('路線圖匯出失敗，請稍後再試。');
   }finally{if(btn)btn.disabled=false}
 }
 
