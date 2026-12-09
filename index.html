@@ -168,13 +168,25 @@ function parse(res){
     const name=v(r,I.name),place=v(r,I.place),lat=parseFloat(v(r,I.lat)),lng=parseFloat(v(r,I.lng));
     if(!name||!place)return;
     if(!wm.has(name))wm.set(name,{name,type:v(r,I.type),year:v(r,I.year),stops:[]});
-    // 路線節點保留站號與座標，只省略顯示名稱。
-    const displayName=place==='路線節點'?'':place;
-    wm.get(name).stops.push({name:displayName,town:v(r,I.town),vil:v(r,I.vil),lat,lng,scene:v(r,I.scene),sec:v(r,I.sec)||'路線',ord:parseFloat(v(r,I.ord))});
+    wm.get(name).stops.push({name:place,town:v(r,I.town),vil:v(r,I.vil),lat,lng,scene:v(r,I.scene),sec:v(r,I.sec)||'路線',ord:parseFloat(v(r,I.ord))});
   });
   const list=[...wm.values()];
-  list.forEach(w=>{w.stops.sort((a,b)=>(isFinite(a.ord)?a.ord:999)-(isFinite(b.ord)?b.ord:999));const entries=w.stops;w.stops=entries.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lng));w.stops.forEach((s,i)=>s.no=pad(i+1));w.pending=entries.length-w.stops.length;
-    w.secs=[];entries.forEach(s=>{const last=w.secs[w.secs.length-1];if(last&&last.title===s.sec)last.stops.push(s);else w.secs.push({title:s.sec,stops:[s]})});});
+  for(const w of list){
+    const entries=w.stops.sort((a,b)=>(isFinite(a.ord)?a.ord:999)-(isFinite(b.ord)?b.ord:999));
+    const hasPosition=s=>Number.isFinite(s.lat)&&Number.isFinite(s.lng);
+    // 路線節點只供繪線使用，景點清單及站號依可顯示的景點產生。
+    w.routePoints=entries.filter(hasPosition);
+    const places=entries.filter(s=>s.name!=='路線節點');
+    w.stops=places.filter(hasPosition);
+    w.stops.forEach((s,i)=>s.no=pad(i+1));
+    w.pending=places.length-w.stops.length;
+    w.secs=[];
+    for(const s of places){
+      const last=w.secs[w.secs.length-1];
+      if(last&&last.title===s.sec)last.stops.push(s);
+      else w.secs.push({title:s.sec,stops:[s]});
+    }
+  }
   list.sort((a,b)=>(b.year?+b.year:-1)-(a.year?+a.year:-1));
   list.forEach((w,i)=>{w.color=PALETTE[i%PALETTE.length];w.key='w'+i});
   return list.filter(w=>w.stops.length);
@@ -219,10 +231,10 @@ function fetchRoad(points){
 }
 /* 依段落組出：陸路（沿道路）與海路（搭船航線） */
 function buildLegs(w){
-  const legs=[],ports=[];let road=[],section=w.stops[0].sec;
+  const legs=[],ports=[];let road=[],section=w.routePoints[0].sec;
   const flush=()=>{if(road.length>=2)legs.push({type:'road',sec:section,pts:road});road=[]};
-  w.stops.forEach((s,i)=>{
-    const prev=w.stops[i-1];
+  w.routePoints.forEach((s,i)=>{
+    const prev=w.routePoints[i-1];
     const boatNow=isBoat(s.sec),boatPrev=prev&&isBoat(prev.sec);
     if(!prev){
       if(boatNow){const k=seaKey(s.sec,s.lat);const sea=SEA[k];legs.push({type:'sea',sec:s.sec,pts:sea});ports.push(k==='jibei'||k==='xianjiao'?PORT_N:PORT_S);road=[sea[sea.length-1]]}
@@ -252,7 +264,7 @@ async function drawRoute(){
   if(layer)layer.remove();
   layer=L.layerGroup().addTo(map);marks={};
   const w=cur;
-  const pts=w.stops.map(s=>[s.lat,s.lng]);
+  const pts=w.routePoints.map(s=>[s.lat,s.lng]);
   const {legs,ports}=buildLegs(w);
   const all=[...pts];
   ports.forEach(p=>{all.push(p.ll);if(!layer._ports)layer._ports={};if(layer._ports[p.name])return;layer._ports[p.name]=1;
@@ -324,8 +336,7 @@ function listLayout(g,w,width){
     rows.push({header:sec.title,color,y});y+=43;
     for(const stop of sec.stops){
       g.font=exportFont(23,700);
-      const name=wrapText(g,(stop.name||area(stop))+(stop.no?'':'（待定位）'),width-108);
-      if(!name.length)name.push('');
+      const name=wrapText(g,stop.name+(stop.no?'':'（待定位）'),width-108);
       g.font=exportFont(18,500);
       const scene=wrapText(g,stop.scene,width-108);
       rows.push({stop,color,name,scene,y});
@@ -455,11 +466,8 @@ function drawLabels(g,labels,left,right,height){
     g.fillStyle='#fff';g.strokeStyle=p.color;g.beginPath();g.roundRect(p.bx,p.cy-16,p.width,32,8);g.fill();g.stroke();
     g.fillStyle=p.color;g.beginPath();g.arc(p.bx+18,p.cy,14,0,2*Math.PI);g.fill();
     g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=exportFont(14,800);g.fillText(p.stop.no,p.bx+18,p.cy);
-    g.textAlign='left';
-    if(p.stop.name){
-      g.fillStyle='#392b21';g.font=exportFont(19,700);
-      g.fillText(p.stop.name,p.bx+39,p.cy,p.width-46);
-    }
+    g.textAlign='left';g.fillStyle='#392b21';g.font=exportFont(19,700);
+    g.fillText(p.stop.name,p.bx+39,p.cy,p.width-46);
   }
 }
 function sizeExportCanvas(canvas, context, width, height){
@@ -492,12 +500,12 @@ async function download(btn){
     const list=listLayout(g,w,lw);
     const h=Math.max(950,list.height,Math.ceil(w.stops.length/2)*56+110);
     g.font=exportFont(19,700);
-    const labels=w.stops.map(stop=>({stop,color:regionColor(stop.sec,w.color),width:stop.name?g.measureText(stop.name).width+49:36}));
+    const labels=w.stops.map(stop=>({stop,color:regionColor(stop.sec,w.color),width:g.measureText(stop.name).width+49}));
     const margin=Math.max(...labels.map(p=>p.width))+30;
     const width=Math.max(1950,Math.ceil(h*1.43),lw+2*margin+650),mw=width-lw;
     sizeExportCanvas(cv,g,width,h);
     drawList(g,w,lw,h,list.rows);
-    const points=w.stops.map(s=>[s.lat,s.lng]);
+    const points=w.routePoints.map(s=>[s.lat,s.lng]);
     for(const leg of legs)for(const point of leg.line||leg.pts)points.push(point);
     let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(const [lat,lng] of points){
